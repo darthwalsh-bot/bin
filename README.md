@@ -2,6 +2,7 @@
 Scripts for windows / mac / linux, and also documentation for me.
 
 Feel free to send a PR!
+PRs from [darthwalsh-bot](https://github.com/darthwalsh-bot) are automated, sent from a fork — same review as any other PR.
 
 ## Install
 Clone the repo to e.g. `~/bin`:
