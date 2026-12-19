@@ -13,6 +13,73 @@ Use cases:
 
 Workflow that uses both: keep `techstack.yml` for the curated/business metadata, and have an agent skill that reviews the YAML against what it finds in the repo so the manifest doesn't go stale. See also [[techstack.current]] for my hand-curated cross-language comparison.
 
+## Dec 2026 update: `.my-tech-stack.md`, not StackShare's `techstack.yml`
+
+StackShare was acquired by FOSSA (2024-08-01), Enterprise was sunset, the
+`stackshare.io/tech-stack-file` page now 404s, and there is no SchemaStore entry
+for `techstack.yml` — the file format is orphaned. But the problem is alive:
+StackShare relaunched Dec 2025 with `npx stackshare` auto-detection that
+publishes to their site, and FOSSA has a hosted "Tech Stack Management"
+inventory coming. Hosted inventory is the dependency to avoid; a file in the
+repo, aggregated locally, is not.
+
+- [ ] Try the 2025 `npx stackshare scan` on one repo: what does it detect,
+  does it write a file or only publish hosted, does it want an API key, and
+  how does its detection compare to a hand-curated manifest?
+
+Design, since the schema is mine to change:
+
+- Repo-local `.my-tech-stack.md`: YAML frontmatter is the data, markdown below
+  it is the blurb, and GitHub renders it. The name is distinctive enough to
+  register a JSON Schema `fileMatch` in SchemaStore later; start with a
+  `$schema` URL. Tradeoff to test: editor schema association is weaker for
+  frontmatter in `.md` than for a plain `.yml`.
+- Canonical tech IDs, with the taxonomy (parent links) kept once in `bin`:
+  `firebase-realtime-database -> firebase -> google-cloud`. The aggregator
+  expands ancestors, so "uses Google Cloud", "uses Firebase", and "uses
+  Realtime Database specifically" are all one query, with no spelling drift.
+- Author as a mapping by role; the exporter normalizes to one row per
+  repo/component/role/tech for analysis. Values are a bare ID, or an object
+  when there's a version/note. A tool with two roles (ruff) is listed twice —
+  explicit beats clever.
+
+```yaml
+---
+schema: 1
+status: active
+uses:
+  language: [powershell, {id: python, version: ">=3.13"}]
+  formatter: [ruff]
+  linter: [ruff]
+  ci: [github-actions]
+---
+```
+
+- Aggregation without clones: one aliased GraphQL request via `gh` fetched a
+  file blob for all 87 public repos in ~6s (rate-limit cost 1/5000/hr);
+  missing file returns `null`, and the same query carries `isArchived`,
+  `pushedAt`, and blob `oid` for caching. Run under my own `gh` auth to
+  include private repos. Export JSON + long-format CSV (`repos`,
+  `repo_tech`); derived, never hand-edited.
+- Archived repos don't get unarchived for this: keep an override with the
+  same schema in `bin` under `stack/overrides/`. Repo-local file wins;
+  exporter warns if both exist, so overrides can't silently diverge.
+- Keep each file to ~5-10 architectural choices plus what source can't infer
+  (status, billing, deprecation). An agent diffs it against the manifests.
+
+Demo extractions (status = curated guess):
+
+- dotNetBytes: maintenance; C# / ASP.NET Core 10 on Fly.io, JS frontend on
+  Cloudflare Pages, AppVeyor CI. (The GCP Function / dotnet6 example below
+  is stale — exactly the failure mode.)
+- RunTheGlobe: alpha; JS + Leaflet, Firebase Auth + Cloud Firestore (not
+  Realtime Database), Firebase Functions on Node 22, Secret Manager, Strava
+  API; plus an offline MapPainter tool on .NET 5.
+- Austerity: dormant; Node + Express + `ws`, vanilla JS, Jasmine, Renovate;
+  Azure hosting is gone.
+- bin: active; PowerShell + Python, uv, ruff, pytest + Pester, mise,
+  GitHub Actions, Renovate.
+
 ## e.g. stack for https://github.com/darthwalsh/dotNetBytes
 - Status: Maintenance mode (or Active, Alpha, Done, etc.)
 - Languages
